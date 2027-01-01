@@ -75,6 +75,10 @@ class AudioOverviewPlayer(context: Context) {
     fun skipTo(index: Int, script: List<AudioLineEntity>) {
         if (script.isEmpty()) return
         lines = script
+        if (!_state.value.isReady) {
+            _state.value = _state.value.copy(error = "Voice engine is initializing, tap play again in a moment.")
+            return
+        }
         val target = index.coerceIn(0, script.lastIndex)
         speakLine(target)
     }
@@ -89,11 +93,13 @@ class AudioOverviewPlayer(context: Context) {
     }
 
     fun pause() {
+        mainHandler.removeCallbacksAndMessages(null)
         tts?.stop()
         _state.value = _state.value.copy(isPlaying = false)
     }
 
     fun release() {
+        mainHandler.removeCallbacksAndMessages(null)
         tts?.stop()
         tts?.shutdown()
         tts = null

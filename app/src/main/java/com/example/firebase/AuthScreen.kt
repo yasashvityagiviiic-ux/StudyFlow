@@ -345,7 +345,7 @@ fun StudyFlowAuthScreen(
                             },
                         )
                     },
-                    enabled = !isSigningIn,
+                    enabled = !isSigningIn && !isCheckingSilent,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()

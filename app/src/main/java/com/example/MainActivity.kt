@@ -103,12 +103,13 @@ class MainActivity : ComponentActivity() {
                 onDispose { Firebase.auth.removeAuthStateListener(listener) }
             }
 
-            if (currentUser == null) {
+            val signedInUser = currentUser
+            if (signedInUser == null) {
                 StudyFlowTheme {
                     StudyFlowAuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
                 }
             } else {
-                val uid = currentUser!!.uid
+                val uid = signedInUser.uid
                 key(uid) {
                     val viewModel: StudyFlowViewModel = viewModel(key = uid)
                     val settings by viewModel.settings.collectAsStateWithLifecycle()

@@ -174,6 +174,19 @@ class FirebaseAiRepository : AiRepository {
         return result
     }
 
+    private fun parseJsonObject(raw: String): JSONObject {
+        val cleaned = raw.trim()
+            .removePrefix("```json")
+            .removePrefix("```JSON")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val start = cleaned.indexOf('{')
+        val end = cleaned.lastIndexOf('}')
+        val slice = if (start >= 0 && end > start) cleaned.substring(start, end + 1) else cleaned
+        return JSONObject(slice)
+    }
+
     private fun formatSourcesContext(activeSources: List<SourceEntity>): String {
         if (activeSources.isEmpty()) return "No sources selected."
         return activeSources.mapIndexed { idx, src ->
@@ -233,14 +246,17 @@ class FirebaseAiRepository : AiRepository {
         """.trimIndent()
 
         val rawJson = streamText(primary, fallback, prompt)
-        val arr = JSONObject(rawJson).getJSONArray("lines")
-        return (0 until arr.length()).map { i ->
-            val obj = arr.getJSONObject(i)
+        val arr = parseJsonObject(rawJson).optJSONArray("lines")
+            ?: throw IllegalStateException("Gemini returned an invalid Audio Overview format.")
+        return (0 until arr.length()).mapNotNull { i ->
+            val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+            val lineText = obj.optString("line").trim()
+            if (lineText.isEmpty()) return@mapNotNull null
             GeneratedAudioLine(
-                speaker = obj.optString("speaker", if (i % 2 == 0) "Alex" else "Maya"),
-                line = obj.getString("line"),
+                speaker = obj.optString("speaker", if (i % 2 == 0) "Alex" else "Maya").ifBlank { if (i % 2 == 0) "Alex" else "Maya" },
+                line = lineText,
             )
-        }
+        }.also { if (it.isEmpty()) throw IllegalStateException("Gemini returned no Audio Overview lines.") }
     }
 
     override suspend fun generateFlashcards(
@@ -263,14 +279,15 @@ class FirebaseAiRepository : AiRepository {
         """.trimIndent()
 
         val rawJson = streamText(primary, fallback, prompt)
-        val arr = JSONObject(rawJson).getJSONArray("cards")
-        return (0 until arr.length()).map { i ->
-            val obj = arr.getJSONObject(i)
-            GeneratedFlashcard(
-                front = obj.getString("front"),
-                back = obj.getString("back"),
-            )
-        }
+        val arr = parseJsonObject(rawJson).optJSONArray("cards")
+            ?: throw IllegalStateException("Gemini returned an invalid flashcards format.")
+        return (0 until arr.length()).mapNotNull { i ->
+            val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+            val front = obj.optString("front").trim()
+            val back = obj.optString("back").trim()
+            if (front.isEmpty() || back.isEmpty()) return@mapNotNull null
+            GeneratedFlashcard(front = front, back = back)
+        }.also { if (it.isEmpty()) throw IllegalStateException("Gemini returned no flashcards.") }
     }
 
     override suspend fun generateQuiz(
@@ -293,18 +310,21 @@ class FirebaseAiRepository : AiRepository {
         """.trimIndent()
 
         val rawJson = streamText(primary, fallback, prompt)
-        val arr = JSONObject(rawJson).getJSONArray("questions")
-        return (0 until arr.length()).map { i ->
-            val obj = arr.getJSONObject(i)
-            val optsArr = obj.getJSONArray("options")
-            val opts = (0 until optsArr.length()).map { j -> optsArr.getString(j) }
+        val arr = parseJsonObject(rawJson).optJSONArray("questions")
+            ?: throw IllegalStateException("Gemini returned an invalid quiz format.")
+        return (0 until arr.length()).mapNotNull { i ->
+            val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+            val questionText = obj.optString("question").trim()
+            val optsArr = obj.optJSONArray("options") ?: return@mapNotNull null
+            val opts = (0 until optsArr.length()).map { j -> optsArr.optString(j).trim() }.filter { it.isNotEmpty() }
+            if (questionText.isEmpty() || opts.size < 2) return@mapNotNull null
             GeneratedQuizQuestion(
-                question = obj.getString("question"),
+                question = questionText,
                 options = opts,
-                correctIndex = obj.getInt("correctIndex").coerceIn(0, (opts.size - 1).coerceAtLeast(0)),
-                explanation = obj.getString("explanation"),
+                correctIndex = obj.optInt("correctIndex", 0).coerceIn(0, opts.lastIndex),
+                explanation = obj.optString("explanation").trim(),
             )
-        }
+        }.also { if (it.isEmpty()) throw IllegalStateException("Gemini returned no quiz questions.") }
     }
 
     override suspend fun generateStudyGuide(

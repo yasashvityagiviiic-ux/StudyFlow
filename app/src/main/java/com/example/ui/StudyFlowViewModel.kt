@@ -442,12 +442,13 @@ class StudyFlowViewModel(application: Application) : AndroidViewModel(applicatio
     private fun logFocusSession(minutes: Int, mode: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val selectedId = _timer.value.selectedTaskId
-            val taskTitle = if (selectedId != null) {
+            val matchedTask = if (selectedId != null) {
                 focusDao.incrementTaskPomo(selectedId)
-                tasks.value.firstOrNull { it.id == selectedId }?.title ?: "Focused study"
+                tasks.value.firstOrNull { it.id == selectedId }
             } else {
-                "Focused study"
+                null
             }
+            val taskTitle = matchedTask?.title ?: "Focused study"
             focusDao.insertSession(
                 FocusSessionEntity(
                     taskTitle = taskTitle,
@@ -455,6 +456,16 @@ class StudyFlowViewModel(application: Application) : AndroidViewModel(applicatio
                     durationMinutes = minutes,
                 )
             )
+            if (matchedTask != null) {
+                firestoreRepo.syncTask(
+                    localId = matchedTask.id,
+                    title = matchedTask.title,
+                    subject = matchedTask.subject,
+                    targetPomos = matchedTask.targetPomos,
+                    completedPomos = matchedTask.completedPomos + 1,
+                    completed = matchedTask.isDone,
+                )
+            }
             firestoreRepo.recordFocusSession(taskTitle, mode, minutes)
         }
     }
