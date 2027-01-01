@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">StudyFlow</string>
+    <string name="nav_focus">Focus</string>
+    <string name="nav_notebooks">Notebooks</string>
+    <string name="nav_rooms">Rooms</string>
+    <string name="nav_community">Community</string>
+    <string name="ai_sample_notice">Live Gemini AI active — answers, audio scripts, flashcards &amp; quizzes are grounded in your selected sources.</string>
+    <string name="rooms_preview_notice">Cloud sync active — signed in via Google with Firestore real-time sync.</string>
+    <string name="cd_study_desk">Sunlit student study desk</string>
+    <string name="cd_notebook_art">Minimalist index cards and fountain pen</string>
+    <string name="cd_room_library">Twilight university reading hall</string>
+    <string name="cd_room_lofi">Warm rooftop cafe study desk</string>
+    <string name="cd_profile_settings">Open profile and study goals</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_add_notebook">Create new notebook</string>
+    <string name="cd_add_source">Add source to notebook</string>
+    <string name="cd_add_post">Create community post</string>
+    <string name="cd_add_task">Add study task</string>
+    <string name="cd_send_message">Send question</string>
+    <string name="cd_toggle_sound">Toggle ambient sound</string>
+    <string name="cd_strict_mode">Strict focus lock</string>
+    <string name="cd_play_pause_timer">Start or pause timer</string>
+    <string name="cd_reset_timer">Reset timer</string>
+    <string name="cd_skip_break">Skip to next phase</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_delete">Delete</string>
+</resources>

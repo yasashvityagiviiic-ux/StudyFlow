@@ -1,0 +1,6 @@
+{
+  "name": "StudyFlow",
+  "description": "All-in-one student study companion combining focus timers and distraction blocking, AI-powered source-grounded notebooks with audio overviews and quizzes, and live peer study rooms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

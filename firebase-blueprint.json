@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private study profile and timer preferences owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Student display name." },
+        "major": { "type": "string", "description": "Student major or track." },
+        "dailyGoalMinutes": { "type": "integer", "description": "Daily focus goal in minutes." },
+        "pomodoroMinutes": { "type": "integer", "description": "Default Pomodoro duration in minutes." },
+        "breakMinutes": { "type": "integer", "description": "Default break duration in minutes." },
+        "strictModeDefault": { "type": "boolean", "description": "Whether strict mode starts enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "major", "dailyGoalMinutes", "pomodoroMinutes", "breakMinutes", "strictModeDefault", "createdAt", "updatedAt"]
+    },
+    "SyncedNotebook": {
+      "title": "SyncedNotebook",
+      "description": "User-owned study notebook synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "accentIndex": { "type": "integer" },
+        "summary": { "type": "string" },
+        "studyGuide": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "subject", "accentIndex", "createdAt", "updatedAt"]
+    },
+    "SyncedTask": {
+      "title": "SyncedTask",
+      "description": "User-owned daily focus task.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "targetPomos": { "type": "integer" },
+        "completedPomos": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "subject", "targetPomos", "completedPomos", "completed", "createdAt", "updatedAt"]
+    },
+    "SyncedFocusSession": {
+      "title": "SyncedFocusSession",
+      "description": "Completed focus timer log owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "mode": { "type": "string", "enum": ["POMODORO", "TIMER", "STOPWATCH"] },
+        "durationMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "taskTitle", "mode", "durationMinutes", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public student accountability post without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorMajor": { "type": "string" },
+        "tag": { "type": "string", "enum": ["Streak", "Study Tip", "Milestone", "Room Invite"] },
+        "body": { "type": "string" },
+        "cheerCount": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "authorName", "authorMajor", "tag", "body", "cheerCount", "visibility", "createdAt", "updatedAt"]
+    },
+    "RoomCheckin": {
+      "title": "RoomCheckin",
+      "description": "Live study room check-in document owned by the participating student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomKey": { "type": "string" },
+        "displayName": { "type": "string" },
+        "major": { "type": "string" },
+        "statusText": { "type": "string" },
+        "focusMinutes": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "roomKey", "displayName", "major", "statusText", "focusMinutes", "visibility", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and focus settings."
+    },
+    "/users/{userId}/notebooks/{notebookId}": {
+      "schema": { "$ref": "#/entities/SyncedNotebook" },
+      "description": "Synced study notebooks scoped to owner UID."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/SyncedTask" },
+      "description": "Synced focus tasks scoped to owner UID."
+    },
+    "/users/{userId}/focus_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SyncedFocusSession" },
+      "description": "Completed focus sessions scoped to owner UID."
+    },
+    "/community_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Public student accountability feed scoped to signed-in users."
+    },
+    "/study_rooms/{roomId}/checkins/{checkinUserId}": {
+      "schema": { "$ref": "#/entities/RoomCheckin" },
+      "description": "Live study room peer presence check-ins."
+    }
+  }
+}

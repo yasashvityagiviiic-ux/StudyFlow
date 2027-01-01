@@ -1,0 +1,194 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.major is string && data.major.size() >= 1 && data.major.size() <= 80 &&
+             data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 15 && data.dailyGoalMinutes <= 720 &&
+             data.pomodoroMinutes is int && data.pomodoroMinutes >= 5 && data.pomodoroMinutes <= 120 &&
+             data.breakMinutes is int && data.breakMinutes >= 1 && data.breakMinutes <= 30 &&
+             data.strictModeDefault is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotebook(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.accentIndex is int && data.accentIndex >= 0 && data.accentIndex <= 4 &&
+             (!('summary' in data) || (data.summary is string && data.summary.size() <= 1000)) &&
+             (!('studyGuide' in data) || (data.studyGuide is string && data.studyGuide.size() <= 12000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTask(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.targetPomos is int && data.targetPomos >= 1 && data.targetPomos <= 20 &&
+             data.completedPomos is int && data.completedPomos >= 0 && data.completedPomos <= 100 &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFocusSession(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 160 &&
+             data.mode in ['POMODORO', 'TIMER', 'STOPWATCH'] &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 480 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorMajor is string && data.authorMajor.size() >= 1 && data.authorMajor.size() <= 80 &&
+             data.tag in ['Streak', 'Study Tip', 'Milestone', 'Room Invite'] &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+             data.cheerCount is int && data.cheerCount >= 0 && data.cheerCount <= 1000000 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomCheckin(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.roomKey is string && data.roomKey.size() >= 1 && data.roomKey.size() <= 64 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.major is string && data.major.size() >= 1 && data.major.size() <= 80 &&
+             data.statusText is string && data.statusText.size() <= 200 &&
+             data.focusMinutes is int && data.focusMinutes >= 0 && data.focusMinutes <= 2000 &&
+             data.visibility == 'public' &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. User Profile & Nested Private Study Collections
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'major', 'dailyGoalMinutes', 'pomodoroMinutes', 'breakMinutes', 'strictModeDefault', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'major', 'dailyGoalMinutes', 'pomodoroMinutes', 'breakMinutes', 'strictModeDefault', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'major', 'dailyGoalMinutes', 'pomodoroMinutes', 'breakMinutes', 'strictModeDefault', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /notebooks/{notebookId} {
+        allow get: if isOwner(userId) && isValidId(notebookId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(notebookId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'subject', 'accentIndex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'subject', 'accentIndex', 'summary', 'studyGuide', 'createdAt', 'updatedAt']) &&
+                         isValidNotebook(incoming());
+        allow update: if isOwner(userId) && isValidId(notebookId) &&
+                         isValidNotebook(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'accentIndex', 'summary', 'studyGuide', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(notebookId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'subject', 'targetPomos', 'completedPomos', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'subject', 'targetPomos', 'completedPomos', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidTask(incoming());
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+                         isValidTask(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'targetPomos', 'completedPomos', 'completed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /focus_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(sessionId) &&
+                         incoming().keys().hasAll(['userId', 'taskTitle', 'mode', 'durationMinutes', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'taskTitle', 'mode', 'durationMinutes', 'createdAt']) &&
+                         isValidFocusSession(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+
+    // 2. Shared Student Community Feed (public to signed-in users, no PII)
+    match /community_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'authorName', 'authorMajor', 'tag', 'body', 'cheerCount', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authorName', 'authorMajor', 'tag', 'body', 'cheerCount', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().cheerCount == 0 &&
+                       isValidCommunityPost(incoming());
+      allow update: if isSignedIn() && isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility && (
+                         // Action 1: Owner edits post content
+                         (request.auth.uid == existing().userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['tag', 'body', 'updatedAt'])) ||
+                         // Action 2: Any signed-in student increments/decrements cheer counter by 1
+                         ((incoming().cheerCount == existing().cheerCount + 1 ||
+                           incoming().cheerCount == existing().cheerCount - 1) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['cheerCount', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
+    }
+
+    // 3. Shared Live Study Room Check-Ins
+    match /study_rooms/{roomId}/checkins/{checkinUserId} {
+      allow get: if isSignedIn() && isValidId(roomId) && isValidId(checkinUserId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+      allow create: if isOwner(checkinUserId) && isValidId(roomId) && isValidId(checkinUserId) &&
+                       incoming().keys().hasAll(['userId', 'roomKey', 'displayName', 'major', 'statusText', 'focusMinutes', 'visibility', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'roomKey', 'displayName', 'major', 'statusText', 'focusMinutes', 'visibility', 'updatedAt']) &&
+                       isValidRoomCheckin(incoming());
+      allow update: if isOwner(checkinUserId) && isValidId(roomId) && isValidId(checkinUserId) &&
+                       isValidRoomCheckin(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().roomKey == existing().roomKey &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'major', 'statusText', 'focusMinutes', 'updatedAt']);
+      allow delete: if isOwner(checkinUserId) && isValidId(roomId) && isValidId(checkinUserId);
+    }
+  }
+}
